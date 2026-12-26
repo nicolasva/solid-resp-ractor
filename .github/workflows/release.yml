@@ -23,7 +23,8 @@ jobs:
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: ruby
+          # Bundler 2.3.9, which Gemfile.lock asks for, does not run on Ruby 4.1
+          ruby-version: "4.0"
           bundler-cache: true
 
       - name: Publish gem
