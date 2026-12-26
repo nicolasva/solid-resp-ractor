@@ -13,6 +13,14 @@ module SolidRespRactor
 
   module Selectors
     module IOSelect
+      # On Ruby 3.3, IO#wait_readable and IO#wait_writable can stop the whole
+      # process when they are called in a Ractor: if the event comes at the very
+      # moment when the thread falls asleep, Ruby counts this thread as running
+      # twice. IO.select does not have this risk, and is not slower there.
+      # Ruby 3.4 no longer has it either when there is a timeout.
+      # https://github.com/ruby/ruby/commit/8d8159e7d8
+      ALWAYS_SELECT = RUBY_VERSION.start_with?("3.3.")
+
       module_function
 
       def call(readers, writers, timeout)
@@ -20,9 +28,9 @@ module SolidRespRactor
       end
 
       def wait(io, event, timeout)
-        if event == :read && io.respond_to?(:wait_readable)
+        if event == :read && !ALWAYS_SELECT && io.respond_to?(:wait_readable)
           io.wait_readable(timeout)
-        elsif event == :write && io.respond_to?(:wait_writable)
+        elsif event == :write && !ALWAYS_SELECT && io.respond_to?(:wait_writable)
           io.wait_writable(timeout)
         else
           readers = event == :read ? [io] : nil

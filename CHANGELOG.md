@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-26
+
+### Fixed
+
+- On Ruby 3.3, a program that reads replies in several Ractors no longer stands
+  still. `IO#wait_readable` and `IO#wait_writable` could stop the whole process
+  there, without any error, when the reply came at the very moment when the
+  thread fell asleep. `Selectors::IOSelect` now uses `IO.select` on Ruby 3.3.
+  Nothing changes on the other versions.
+
 ## [0.1.6] - 2026-10-05
 
 ### Changed
