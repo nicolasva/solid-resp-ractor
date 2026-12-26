@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-26
+
+### Fixed
+
+- On Linux with Ruby 3.3, a thread that waits for a reply without a timeout notices
+  again that another thread closes its connection. Since 0.1.7 it stayed blocked,
+  because `IO.select` does not see this. `Selectors::IOSelect` now only uses
+  `IO.select` in the Ractors that need it: all but the main one.
+
 ## [0.1.7] - 2026-12-26
 
 ### Fixed

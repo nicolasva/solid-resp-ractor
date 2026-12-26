@@ -11,7 +11,8 @@ class RactorWaitTest < Minitest::Test
   RACTORS = 3
   SECONDS = RUBY_33 ? 6 : 1
 
-  def test_waits_with_select_on_ruby_33
+  # Tells which methods IOSelect has called to wait.
+  WAITS = Ractor.make_shareable(proc do
     reader, writer = Socket.pair(:UNIX, :STREAM)
     waits = []
     %i[wait_readable wait_writable].each do |name|
@@ -21,15 +22,40 @@ class RactorWaitTest < Minitest::Test
       end
     end
     selector = SolidRespRactor::Selectors::IOSelect
+    raise "it cannot be readable" if selector.wait(reader, :read, 0.001)
+    raise "it must be writable" unless selector.wait(reader, :write, 0.001)
 
-    refute selector.wait(reader, :read, 0.001)
-    assert selector.wait(reader, :write, 0.001)
     writer.write("+OK\r\n")
-    assert selector.wait(reader, :read, 1)
-    assert_equal RUBY_33 ? [] : %i[wait_readable wait_writable wait_readable], waits
+    raise "it must be readable" unless selector.wait(reader, :read, 1)
+    waits
   ensure
     reader&.close
     writer&.close
+  end)
+  private_constant :WAITS
+
+  def test_waits_with_select_on_ruby_33_except_in_the_main_ractor
+    methods = %i[wait_readable wait_writable wait_readable]
+    ractor = Ractor.new(WAITS, &:call)
+
+    assert_equal methods, WAITS.call
+    assert_equal RUBY_33 ? [] : methods, ractor.respond_to?(:value) ? ractor.value : ractor.take
+  end
+
+  # A listener without a timeout ends this way.
+  def test_a_reader_notices_that_another_thread_closes_its_io
+    client, server = Socket.pair(:UNIX, :STREAM)
+    reader = SolidRespRactor::Reader.new(client)
+    thread = Thread.new { reader.read }
+    thread.report_on_exception = false
+    sleep 0.01 until thread.status == "sleep"
+    sleep 0.05
+    client.close
+
+    assert_raises(SolidRespRactor::ConnectionError) { thread.join(5) || flunk("the reader is still blocked") }
+  ensure
+    thread&.kill
+    server&.close
   end
 
   # A process that stands still cannot be interrupted from inside: the Ractors
