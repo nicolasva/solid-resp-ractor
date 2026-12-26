@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "socket"
 require "stringio"
 require "test_helper"
 
@@ -185,9 +186,19 @@ class ReaderTest < Minitest::Test
     end
   end
 
-  def test_finds_line_ends_by_byte_offset_in_multibyte_chunks
-    skip "String#byteindex requires Ruby 3.2" unless "".respond_to?(:byteindex)
+  # Ruby 3.1 has no String#byteindex.
+  def test_reads_what_follows_a_text_with_accents_from_a_socket
+    client, server = Socket.pair(:UNIX, :STREAM)
+    server.write("*4\r\n$5\r\n\u00e9t\u00e9\r\n$2\r\n12\r\n:7\r\n+\u00e9\r\n+OK\r\n")
+    reader = SolidRespRactor::Reader.new(client, read_timeout: 1)
 
+    assert_equal [["\u00e9t\u00e9", "12", 7, "\u00e9"], "OK"], [reader.read, reader.read]
+  ensure
+    client&.close
+    server&.close
+  end
+
+  def test_finds_line_ends_by_byte_offset_in_multibyte_chunks
     reader = SolidRespRactor::Reader.new(source: ChunkSource.new(["+\u00e9t\u00e9\r\n:7\r\n"]))
 
     assert_equal "\u00e9t\u00e9".b, reader.read.b

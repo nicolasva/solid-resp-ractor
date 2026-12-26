@@ -12,6 +12,9 @@ All notable changes to this project are documented in this file.
   again that another thread closes its connection. Since 0.1.7 it stayed blocked,
   because `IO.select` does not see this. `Selectors::IOSelect` now only uses
   `IO.select` in the Ractors that need it: all but the main one.
+- On Ruby 3.1, what follows a text with accents in the same list or pipeline is read
+  correctly. Since 0.1.5 it was misread: `ProtocolError`, `TimeoutError`, or a
+  number without its last digits. Ruby 3.2 and later are not concerned.
 
 ## [0.1.7] - 2026-12-26
 

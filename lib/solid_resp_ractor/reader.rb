@@ -358,8 +358,14 @@ module SolidRespRactor
         buffer.byteindex(CRLF, offset)
       end
     else
+      # Before Ruby 3.2, String only has #index, which counts in characters: wrong
+      # as soon as a text with accents comes before. The lines are short.
       def find_crlf(buffer, offset)
-        buffer.index(CRLF, offset)
+        while (byte = buffer.getbyte(offset))
+          return offset if byte == 13 && buffer.getbyte(offset + 1) == 10
+
+          offset += 1
+        end
       end
     end
 
